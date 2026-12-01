@@ -9,10 +9,6 @@ if [ -z "$APATCH" ] && [ -z "$KSU" ]; then
   abort "! unsupported root platform"
 fi
 
-if [ -n "$KSU_LATE_LOAD" ] && [ -n "$KSU" ]; then
-  abort "! unsupported late load mode"
-fi
-
 case "$ARCH" in
 arm64)
   ui_print "- Selected architecture: arm64-v8a"
@@ -21,6 +17,14 @@ arm64)
 arm)
   ui_print "- Selected architecture: armeabi-v7a"
   ARCH_BINARY="armeabi-v7a"
+  ;;
+x64)
+  ui_print " - Selected architecture: x86_64"
+  ARCH_BINARY="x86_64"
+  ;;
+riscv64)
+  ui_print " - Selected architecture: riscv64"
+  ARCH_BINARY="riscv64"
   ;;
 *)
   abort "! Unsupported platform: $ABI"
@@ -36,7 +40,7 @@ if [ ! -f "$TMPDIR/verify.sh" ]; then
   ui_print "*********************************************************"
   ui_print "! Unable to extract verify.sh!"
   ui_print "! This zip may be corrupted, please try downloading again"
-  abort    "*********************************************************"
+  abort "*********************************************************"
 fi
 # shellcheck disable=SC1091
 . "$TMPDIR/verify.sh"
@@ -47,6 +51,7 @@ extract 'config_apatch.toml'
 extract 'metainstall.sh'
 extract 'metamount.sh'
 extract 'metauninstall.sh'
+extract 'emulated-soft-reboot.sh'
 extract 'uninstall.sh'
 extract 'launcher.png'
 mkdir -p "$MODPATH/bin/$ARCH_BINARY"

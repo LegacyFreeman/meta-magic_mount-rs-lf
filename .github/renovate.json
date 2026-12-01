@@ -1,0 +1,55 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended"
+  ],
+  "ignoreDeps": [
+    "typescript",
+    "pnpm"
+  ],
+  "packageRules": [
+    {
+      "matchManagers": [
+        "cargo"
+      ],
+      "groupName": "rust-dependencies",
+      "matchUpdateTypes": "major",
+      "labels": [
+        "rust",
+        "major"
+      ]
+    },
+    {
+      "matchManagers": [
+        "cargo"
+      ],
+      "groupName": "rust-dependencies-minor",
+      "matchUpdateTypes": "minor",
+      "labels": [
+        "rust",
+        "minor"
+      ]
+    },
+    {
+      "matchManagers": [
+        "cargo"
+      ],
+      "groupName": "rust-dependencies-patch",
+      "matchUpdateTypes": "patch",
+      "labels": [
+        "rust",
+        "patch"
+      ]
+    },
+    {
+      "matchManagers": [
+        "npm"
+      ],
+      "groupName": "webui-dependencies",
+      "minimumReleaseAge": "3 days"
+    }
+  ],
+  "constraints": {
+    "rust": "nightly"
+  }
+}

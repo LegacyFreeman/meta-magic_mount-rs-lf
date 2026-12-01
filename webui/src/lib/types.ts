@@ -3,17 +3,11 @@
  * SPDX-License-Identifier: GPL-v3
  */
 
-export interface CustomMount {
-  source: string;
-  target: string;
-}
-
 export interface AppConfig {
   mountsource: string;
   umount: boolean;
   partitions: string[];
-  ignoreList: string[];
-  customMounts: CustomMount[];
+  extra_mount: string[];
 }
 
 export interface Module {

@@ -37,6 +37,9 @@
     "refresh": "Refresh"
   },
   "config": {
+    "extraMount": "Top-level Partition Mounts",
+    "extraMountDesc": "Merge <module>/my_product/ into /my_product/. Enter one partition name, not a path. The target directory must exist and /system/my_product must have no entry, including dangling symlinks. Save and reboot to apply.",
+    "extraMountInvalid": "Enter a single partition name: paths, ., .., system and NUL characters are not allowed.",
     "title": "Configuration",
     "umountLabel": "Enable Unmount",
     "umountOff": "Default",
@@ -45,18 +48,6 @@
     "mountSourceDesc": "Global mount source namespace (e.g. KSU)",
     "partitions": "Extra Partitions",
     "partitionsDesc": "Add partitions to mount",
-    "ignoreList": "Ignore List",
-    "ignoreListDesc": "Directories to exclude from mounting",
-    "customMounts": "Custom Bind Mounts",
-    "customMountsDesc": "Add custom mount entry by source and target",
-    "customMountSource": "Source Path",
-    "customMountTarget": "Target Path",
-    "addCustomMount": "Add bind mount",
-    "editCustomMount": "Edit bind mount",
-    "removeCustomMount": "Remove bind mount",
-    "customMountDialogAdd": "Add Bind Mount",
-    "customMountDialogEdit": "Edit Bind Mount",
-    "customMountDialogSave": "Save",
     "autoPlaceholder": "Auto-select if empty",
     "reload": "Reload",
     "save": "Save Config",
@@ -66,7 +57,10 @@
     "loadError": "Failed to load config",
     "loadDefault": "Loaded default config",
     "saveSuccess": "Configuration saved",
-    "saveFailed": "Failed to save configuration"
+    "saveFailed": "Failed to save configuration",
+    "uiStyle": "UI Style",
+    "styleChanged": "Style changed",
+    "monetTheme": "Enable Monet"
   },
   "modules": {
     "title": "Active Modules",

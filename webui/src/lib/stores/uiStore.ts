@@ -4,25 +4,56 @@
  */
 
 import { ref } from "vue";
-import { showSnackbar } from "miuix-vue";
+import { toast } from "kernelsu";
 import { getSupportedLocales, loadLocale, switchLocale } from "../../locales";
 
 const lang = ref("en");
 const isReady = ref(false);
+const uiStyle = ref<"miuix" | "md3">("miuix");
+const monetEnabled = ref(false);
+const navindex = ref(0);
 
 const availableLanguages = ref<{ code: string; display: string }[]>([]);
+let toastHandler: (text: string) => void = toast;
 
 async function fetchAvailableLanguages() {
   availableLanguages.value = await getSupportedLocales();
 }
 
 function showToast(text: string): void {
-  showSnackbar({ message: text });
+  toastHandler(text);
+}
+
+function setToastHandler(handler?: (text: string) => void): void {
+  toastHandler = handler ?? toast;
 }
 
 async function setLang(code: string) {
   lang.value = code;
   await switchLocale(code);
+}
+
+function setUiStyle(style: "miuix" | "md3") {
+  uiStyle.value = style;
+  localStorage.setItem("uiStyle", style);
+  document.documentElement.classList.toggle(
+    "miuix-monet",
+    style === "miuix" && monetEnabled.value,
+  );
+}
+
+function setNavindex(index: number) {
+  navindex.value = index;
+}
+
+function setMonetEnabled(enabled: boolean) {
+  monetEnabled.value = enabled;
+  localStorage.setItem("monetEnabled", enabled ? "1" : "0");
+  if (enabled) {
+    document.documentElement.classList.add("miuix-monet");
+  } else {
+    document.documentElement.classList.remove("miuix-monet");
+  }
 }
 
 async function init() {
@@ -31,6 +62,19 @@ async function init() {
   lang.value = savedLang;
   localStorage.removeItem("mm-fix-nav");
   await fetchAvailableLanguages();
+  const savedStyle = localStorage.getItem("uiStyle") as
+    "miuix" | "md3" | "custom" | null;
+  if (savedStyle === "miuix" || savedStyle === "md3") {
+    uiStyle.value = savedStyle;
+  } else if (savedStyle === "custom") {
+    uiStyle.value = "md3";
+    localStorage.setItem("uiStyle", "md3");
+  }
+  const savedMonet = localStorage.getItem("monetEnabled");
+  monetEnabled.value = savedMonet === "1";
+  if (monetEnabled.value && uiStyle.value === "miuix") {
+    document.documentElement.classList.add("miuix-monet");
+  }
   isReady.value = true;
 }
 
@@ -44,7 +88,21 @@ export const uiStore = {
   get isReady() {
     return isReady.value;
   },
+  get uiStyle() {
+    return uiStyle.value;
+  },
+  get monetEnabled() {
+    return monetEnabled.value;
+  },
+  get navindex() {
+    return navindex.value;
+  },
   showToast,
+  setToastHandler,
   setLang,
+  setUiStyle,
+  setNavindex,
+  setMonetEnabled,
   init,
+  fetchAvailableLanguages,
 };

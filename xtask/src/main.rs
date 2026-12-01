@@ -13,7 +13,7 @@ use anyhow::Result;
 use clap::{Parser, Subcommand, ValueEnum};
 use fs_extra::{dir, file};
 use serde::{Deserialize, Serialize};
-use zip::{CompressionMethod, write::FileOptions};
+use zip::{CompressionMethod, write::SimpleFileOptions};
 
 use sha2::{Digest, Sha256};
 use std::io::{BufReader, Read};
@@ -22,6 +22,7 @@ use crate::zip_ext::zip_create_from_directory_with_options;
 
 #[derive(Deserialize)]
 struct Package {
+    name: String,
     version: String,
 }
 
@@ -47,10 +48,12 @@ struct Cli {
     command: Commands,
 }
 
-#[derive(Debug, ValueEnum, Copy, Clone)]
+#[derive(Debug, ValueEnum, PartialEq, PartialOrd, Copy, Clone)]
 enum Targets {
     Arm64,
     Armv7,
+    X86_64,
+    Riscv64,
     Universal,
 }
 
@@ -95,10 +98,12 @@ enum Commands {
 }
 
 impl Targets {
-    fn to_str(&self) -> &'static str {
+    fn to_str(self) -> &'static str {
         match self {
             Self::Arm64 => "arm64",
             Self::Armv7 => "armv7",
+            Self::X86_64 => "x86_64",
+            Self::Riscv64 => "riscv64",
             Self::Universal => "universal",
         }
     }
@@ -176,8 +181,8 @@ fn update() -> Result<()> {
         zipurl: format!(
             "https://github.com/Tools-cx-app/meta-magic_mount-rs/releases/download/v{}/magic_mount_rs-{}-{}-universal.zip",
             data.package.version.clone(),
-            &data.package.version,
-            &cal_git_code()?
+            data.package.version,
+            cal_git_code()?
         ),
         changelog: String::from(
             "https://github.com/Tools-cx-app/meta-magic_mount-rs/raw/master/update/changelog.md",
@@ -250,12 +255,12 @@ fn match_build(verbose: bool, target: Targets) -> Result<()> {
     let _ = fs::remove_dir_all(&temp_dir);
     let _ = fs::create_dir_all(&temp_dir);
     let _ = fs::create_dir_all(&bin_path);
-    build(verbose, target)?;
+    build(verbose, target, data.package.name)?;
     match target {
         Targets::Arm64 => {
             let arm64_v8a = bin_path.join("arm64-v8a").join("magic_mount_rs");
 
-            let _ = fs::create_dir_all(&arm64_v8a.parent().unwrap());
+            let _ = fs::create_dir_all(arm64_v8a.parent().unwrap());
 
             file::copy(
                 aarch64_bin_path(),
@@ -266,7 +271,7 @@ fn match_build(verbose: bool, target: Targets) -> Result<()> {
         Targets::Armv7 => {
             let armeabi_v7a = bin_path.join("armeabi-v7a").join("magic_mount_rs");
 
-            let _ = fs::create_dir_all(&armeabi_v7a.parent().unwrap());
+            let _ = fs::create_dir_all(armeabi_v7a.parent().unwrap());
 
             file::copy(
                 armv7_bin_path(),
@@ -274,12 +279,38 @@ fn match_build(verbose: bool, target: Targets) -> Result<()> {
                 &file::CopyOptions::new().overwrite(true),
             )?;
         }
+        Targets::X86_64 => {
+            let x86_64 = bin_path.join("x86_64").join("magic_mount_rs");
+
+            let _ = fs::create_dir_all(x86_64.parent().unwrap());
+
+            file::copy(
+                x86_64_bin_path(),
+                &x86_64,
+                &file::CopyOptions::new().overwrite(true),
+            )?;
+        }
+        Targets::Riscv64 => {
+            let riscv64 = bin_path.join("riscv64").join("magic_mount_rs");
+
+            let _ = fs::create_dir_all(riscv64.parent().unwrap());
+
+            file::copy(
+                riscv64_bin_path(),
+                &riscv64,
+                &file::CopyOptions::new().overwrite(true),
+            )?;
+        }
         Targets::Universal => {
             let arm64_v8a = bin_path.join("arm64-v8a").join("magic_mount_rs");
             let armeabi_v7a = bin_path.join("armeabi-v7a").join("magic_mount_rs");
+            let x86_64 = bin_path.join("x86_64").join("magic_mount_rs");
+            let riscv64 = bin_path.join("riscv64").join("magic_mount_rs");
 
-            let _ = fs::create_dir_all(&arm64_v8a.parent().unwrap());
-            let _ = fs::create_dir_all(&armeabi_v7a.parent().unwrap());
+            let _ = fs::create_dir_all(arm64_v8a.parent().unwrap());
+            let _ = fs::create_dir_all(armeabi_v7a.parent().unwrap());
+            let _ = fs::create_dir_all(x86_64.parent().unwrap());
+            let _ = fs::create_dir_all(riscv64.parent().unwrap());
 
             file::copy(
                 armv7_bin_path(),
@@ -289,6 +320,16 @@ fn match_build(verbose: bool, target: Targets) -> Result<()> {
             file::copy(
                 aarch64_bin_path(),
                 &arm64_v8a,
+                &file::CopyOptions::new().overwrite(true),
+            )?;
+            file::copy(
+                x86_64_bin_path(),
+                &x86_64,
+                &file::CopyOptions::new().overwrite(true),
+            )?;
+            file::copy(
+                riscv64_bin_path(),
+                &riscv64,
                 &file::CopyOptions::new().overwrite(true),
             )?;
         }
@@ -325,14 +366,14 @@ fn match_build(verbose: bool, target: Targets) -> Result<()> {
         }
     }
 
-    let options: FileOptions<'_, ()> = FileOptions::default()
+    let options = SimpleFileOptions::default()
         .compression_method(CompressionMethod::Deflated)
         .compression_level(Some(9));
     zip_create_from_directory_with_options(
         &Path::new("output").join(format!(
             "magic_mount_rs-{}-{}-{}.zip",
-            &data.package.version,
-            &cal_git_code()?,
+            data.package.version,
+            cal_git_code()?,
             target.to_str()
         )),
         &temp_dir,
@@ -343,30 +384,76 @@ fn match_build(verbose: bool, target: Targets) -> Result<()> {
     Ok(())
 }
 
-fn build(verbose: bool, target: Targets) -> Result<()> {
+fn build(verbose: bool, target: Targets, name: String) -> Result<()> {
     let temp_dir = temp_dir();
 
+    unsafe {
+        std::env::set_var("MODULE_ID", name);
+    }
     build_webui()?;
-
-    let mut cargo = cargo_ndk(target);
-    let args = vec![
-        "build",
-        "-Z",
-        "build-std=std,core,panic_abort",
-        "-Z",
-        "build-std-features=optimize_for_size",
-        "-Z",
-        "trim-paths",
-        "-r",
-    ];
-
-    if verbose {
-        cargo.arg("--verbose");
+    unsafe {
+        std::env::remove_var("MODULE_ID");
     }
 
-    cargo.args(args);
+    if target != Targets::Riscv64 {
+        let mut cargo = cargo_ndk(target);
+        let args = vec![
+            "build",
+            "-Z",
+            "build-std-features=optimize_for_size",
+            "-Z",
+            "trim-paths",
+            "-r",
+        ];
 
-    cargo.spawn()?.wait()?;
+        if verbose {
+            cargo.arg("--verbose");
+        }
+
+        cargo.args(args);
+
+        cargo.spawn()?.wait()?;
+    }
+
+    if target == Targets::Riscv64 || target == Targets::Universal {
+        let ndk = std::env::var("ANDROID_NDK_HOME")?;
+        let target = "riscv64-linux-android";
+        let llvm_path = format!("{ndk}/toolchains/llvm/prebuilt/linux-x86_64");
+        let llvm_bin = format!("{llvm_path}/bin");
+        let clang_path = format!("{llvm_bin}/{target}35-clang");
+        let utriple = target.replace('-', "_");
+        let uutriple = utriple.to_ascii_uppercase();
+        let mut cargo = Command::new("cargo");
+
+        cargo.args([
+            "+nightly",
+            "build",
+            "--release",
+            "--target",
+            target,
+            "-Z",
+            "build-std=std,panic_abort",
+        ]);
+        cargo.envs([
+            ("RUSTFLAGS", "-C default-linker-libraries"),
+            (&format!("CC_{utriple}"), &clang_path),
+            (&format!("CXX_{utriple}"), &format!("{clang_path}++")),
+            (&format!("AR_{utriple}"), &format!("{llvm_bin}/llvm-ar")),
+            (&format!("CARGO_TARGET_{uutriple}_LINKER"), &clang_path),
+            (
+                &format!("BINDGEN_EXTRA_CLANG_ARGS_{utriple}"),
+                &format!(
+                    "--sysroot={llvm_path}/sysroot -I{llvm_path}/sysroot/usr/include/{target}"
+                ),
+            ),
+        ]);
+
+        if verbose {
+            cargo.arg("--verbose");
+        }
+
+        cargo.spawn()?.wait()?;
+    }
 
     let module_dir = module_dir();
     dir::copy(
@@ -405,10 +492,33 @@ fn armv7_bin_path() -> PathBuf {
         .join("magic_mount_rs")
 }
 
+fn x86_64_bin_path() -> PathBuf {
+    Path::new("target")
+        .join("x86_64-linux-android")
+        .join("release")
+        .join("magic_mount_rs")
+}
+
+fn riscv64_bin_path() -> PathBuf {
+    Path::new("target")
+        .join("riscv64-linux-android")
+        .join("release")
+        .join("magic_mount_rs")
+}
+
 fn cargo_ndk(target: Targets) -> Command {
     let mut command = Command::new("cargo");
     command
-        .args(["+nightly", "ndk", "--platform", "26"])
+        .args([
+            "+nightly",
+            "ndk",
+            "--platform",
+            if matches!(target, Targets::Arm64 | Targets::X86_64) {
+                "30"
+            } else {
+                "26"
+            },
+        ])
         .env("RUSTFLAGS", "-C default-linker-libraries");
     match target {
         Targets::Arm64 => {
@@ -417,21 +527,23 @@ fn cargo_ndk(target: Targets) -> Command {
         Targets::Armv7 => {
             command.args(["-t", "armeabi-v7a"]);
         }
+        Targets::X86_64 => {
+            command.args(["-t", "x86_64"]);
+        }
+        Targets::Riscv64 => unreachable!(),
         Targets::Universal => {
-            command.args(["-t", "arm64-v8a", "-t", "armeabi-v7a"]);
+            command.args(["-t", "arm64-v8a", "-t", "x86_64", "-t", "armeabi-v7a"]);
         }
     }
     command
 }
 
 fn build_webui() -> Result<()> {
-    let pnpm = || {
-        let mut command = Command::new("pnpm");
-        command.current_dir("webui");
-        command
-    };
-
-    pnpm().args(["run", "build"]).spawn()?.wait()?;
+    let pnpm_name = if cfg!(windows) { "pnpm.cmd" } else { "pnpm" };
+    let mut command = Command::new(pnpm_name);
+    command.current_dir("webui");
+    command.args(["run", "build"]);
+    command.spawn()?.wait()?;
 
     Ok(())
 }
